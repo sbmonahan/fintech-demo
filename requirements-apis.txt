@@ -1,0 +1,13 @@
+# API-specific dependencies
+# Include shared dependencies
+-r requirements.txt
+
+# FastAPI and web server
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+
+# Authentication and security
+PyJWT==2.8.0
+
+# Payment processing (for payments-api)
+stripe==7.7.0

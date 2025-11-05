@@ -3,7 +3,7 @@
 // Monorepo workspace management utility
 
 import { execSync } from 'child_process';
-import { readFileSync, readdirSync, statSync } from 'fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'fs';
 import { join } from 'path';
 
 const WORKSPACE_DIRS = ['apis', 'consumers'];
@@ -30,17 +30,31 @@ function getWorkspaces() {
         const itemPath = join(dir, item);
         if (statSync(itemPath).isDirectory()) {
           const packageJsonPath = join(itemPath, 'package.json');
-          try {
-            const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
-            workspaces.push({
-              name: packageJson.name || item,
-              path: itemPath,
-              type: dir.slice(0, -1), // 'apis' -> 'api', 'consumers' -> 'consumer'
-              packageJson
-            });
-          } catch (err) {
-            // No package.json or invalid JSON
-            log('yellow', `⚠️  ${itemPath} has no valid package.json`);
+          const requirementsPath = join(itemPath, 'requirements.txt');
+          
+          let workspaceInfo = {
+            name: item,
+            path: itemPath,
+            type: dir.slice(0, -1), // 'apis' -> 'api', 'consumers' -> 'consumer'
+            hasNodeJs: existsSync(packageJsonPath),
+            hasPython: existsSync(requirementsPath)
+          };
+          
+          // Try to read package.json if it exists
+          if (workspaceInfo.hasNodeJs) {
+            try {
+              const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
+              workspaceInfo.name = packageJson.name || item;
+              workspaceInfo.packageJson = packageJson;
+            } catch (err) {
+              log('yellow', `⚠️  ${itemPath} has invalid package.json`);
+              workspaceInfo.hasNodeJs = false;
+            }
+          }
+          
+          // Only add workspaces that have at least one dependency file
+          if (workspaceInfo.hasNodeJs || workspaceInfo.hasPython) {
+            workspaces.push(workspaceInfo);
           }
         }
       }
@@ -65,8 +79,13 @@ function listWorkspaces() {
   if (apiWorkspaces.length > 0) {
     log('blue', '🔌 API Services:');
     apiWorkspaces.forEach(workspace => {
+      const techStack = [];
+      if (workspace.hasNodeJs) techStack.push('Node.js');
+      if (workspace.hasPython) techStack.push('Python');
+      
       log('green', `  ✅ ${workspace.name} (${workspace.path})`);
-      if (workspace.packageJson.description) {
+      console.log(`     Tech: ${techStack.join(', ')}`);
+      if (workspace.packageJson?.description) {
         console.log(`     ${workspace.packageJson.description}`);
       }
     });
@@ -76,8 +95,13 @@ function listWorkspaces() {
   if (consumerWorkspaces.length > 0) {
     log('blue', '📱 Consumer Applications:');
     consumerWorkspaces.forEach(workspace => {
+      const techStack = [];
+      if (workspace.hasNodeJs) techStack.push('Node.js');
+      if (workspace.hasPython) techStack.push('Python');
+      
       log('green', `  ✅ ${workspace.name} (${workspace.path})`);
-      if (workspace.packageJson.description) {
+      console.log(`     Tech: ${techStack.join(', ')}`);
+      if (workspace.packageJson?.description) {
         console.log(`     ${workspace.packageJson.description}`);
       }
     });
@@ -127,26 +151,80 @@ function installDeps(workspace = null) {
   }
 }
 
+function installPythonDeps(workspace = null) {
+  try {
+    if (workspace) {
+      // Install for specific workspace
+      const workspaces = getWorkspaces();
+      const targetWorkspace = workspaces.find(w => w.path === workspace || w.name === workspace);
+      
+      if (!targetWorkspace) {
+        log('red', `❌ Workspace not found: ${workspace}`);
+        process.exit(1);
+      }
+      
+      if (!targetWorkspace.hasPython) {
+        log('yellow', `⚠️  ${workspace} doesn't have Python dependencies`);
+        return;
+      }
+      
+      log('blue', `Installing Python dependencies for: ${targetWorkspace.name}`);
+      execSync(`python -m pip install -r ${join(targetWorkspace.path, 'requirements.txt')}`, { 
+        stdio: 'inherit', 
+        cwd: process.cwd() 
+      });
+    } else {
+      // Install root Python dependencies
+      log('blue', 'Installing Python dependencies from root requirements...');
+      
+      if (existsSync('requirements-apis.txt')) {
+        log('blue', 'Installing API dependencies...');
+        execSync('python -m pip install -r requirements-apis.txt', { stdio: 'inherit' });
+      }
+      
+      if (existsSync('requirements-consumers.txt')) {
+        log('blue', 'Installing consumer dependencies...');
+        execSync('python -m pip install -r requirements-consumers.txt', { stdio: 'inherit' });
+      }
+      
+      if (existsSync('requirements-dev.txt')) {
+        log('blue', 'Installing development dependencies...');
+        execSync('python -m pip install -r requirements-dev.txt', { stdio: 'inherit' });
+      }
+    }
+    
+    log('green', '✅ Python dependencies installed successfully');
+  } catch (error) {
+    log('red', `❌ Python installation failed: ${error.message}`);
+    process.exit(1);
+  }
+}
+
 function showHelp() {
   log('cyan', '🛠️  FinTech Demo Workspace Manager\n');
   
   console.log('Usage: node scripts/workspace-manager.js <command> [workspace]\n');
   
-  console.log('Commands:');
-  console.log('  list                    List all workspaces');
-  console.log('  install [workspace]     Install dependencies (all or specific workspace)');
-  console.log('  test [workspace]        Run tests (all or specific workspace)');
-  console.log('  build [workspace]       Build (all or specific workspace)');
-  console.log('  start [workspace]       Start (all or specific workspace)');
-  console.log('  lint [workspace]        Lint (all or specific workspace)');
-  console.log('  clean                   Clean node_modules and reinstall everything');
+  console.log('Node.js Commands:');
+  console.log('  list                    List all workspaces with tech stack info');
+  console.log('  install [workspace]     Install Node.js dependencies');
+  console.log('  test [workspace]        Run tests');
+  console.log('  build [workspace]       Build projects');
+  console.log('  start [workspace]       Start projects');
+  console.log('  lint [workspace]        Lint code');
+  console.log('  clean                   Clean node_modules and reinstall\n');
+  
+  console.log('Python Commands:');
+  console.log('  py-install [workspace]  Install Python dependencies');
+  console.log('  py-setup                Setup Python virtual environment');
+  console.log('  py-clean                Clean Python cache and virtual environment');
   console.log('  help                    Show this help\n');
   
   console.log('Examples:');
   console.log('  node scripts/workspace-manager.js list');
   console.log('  node scripts/workspace-manager.js install');
-  console.log('  node scripts/workspace-manager.js test apis/accounts-api');
-  console.log('  node scripts/workspace-manager.js build consumers/web-portal-consumer');
+  console.log('  node scripts/workspace-manager.js py-install apis/accounts-api');
+  console.log('  node scripts/workspace-manager.js test consumers/web-portal-consumer');
 }
 
 function cleanAndReinstall() {
@@ -174,6 +252,34 @@ function cleanAndReinstall() {
     log('green', '✅ Clean and reinstall completed!');
   } catch (error) {
     log('red', `❌ Clean failed: ${error.message}`);
+    process.exit(1);
+  }
+}
+
+function setupPython() {
+  try {
+    log('blue', '🐍 Setting up Python virtual environment...');
+    execSync('powershell -ExecutionPolicy Bypass -File scripts/setup-python.ps1 setup', { 
+      stdio: 'inherit', 
+      cwd: process.cwd() 
+    });
+    log('green', '✅ Python environment setup completed');
+  } catch (error) {
+    log('red', `❌ Python setup failed: ${error.message}`);
+    process.exit(1);
+  }
+}
+
+function cleanPython() {
+  try {
+    log('blue', '🧹 Cleaning Python environment...');
+    execSync('powershell -ExecutionPolicy Bypass -File scripts/setup-python.ps1 clean', { 
+      stdio: 'inherit', 
+      cwd: process.cwd() 
+    });
+    log('green', '✅ Python cleanup completed');
+  } catch (error) {
+    log('red', `❌ Python cleanup failed: ${error.message}`);
     process.exit(1);
   }
 }
@@ -208,6 +314,18 @@ switch (command) {
   
   case 'clean':
     cleanAndReinstall();
+    break;
+  
+  case 'py-install':
+    installPythonDeps(workspace);
+    break;
+  
+  case 'py-setup':
+    setupPython();
+    break;
+  
+  case 'py-clean':
+    cleanPython();
     break;
   
   case 'help':
