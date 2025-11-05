@@ -1,0 +1,39 @@
+{
+  "name": "ops-cli",
+  "version": "1.0.0",
+  "description": "Operations CLI for fintech demo system",
+  "main": "index.js",
+  "bin": {
+    "fintech-ops": "./index.js"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "test": "jest",
+    "lint": "eslint *.js",
+    "lint:fix": "eslint *.js --fix"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "commander": "^11.1.0",
+    "chalk": "^4.1.2",
+    "cli-table3": "^0.6.3",
+    "inquirer": "^8.2.6",
+    "ora": "^5.4.1",
+    "dotenv": "^16.3.1",
+    "date-fns": "^2.30.0",
+    "csv-writer": "^1.6.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "eslint": "^8.53.0"
+  },
+  "keywords": [
+    "fintech",
+    "cli",
+    "operations",
+    "smartbear",
+    "demo"
+  ],
+  "author": "SmartBear Demo Team",
+  "license": "MIT"
+}

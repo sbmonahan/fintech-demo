@@ -1,0 +1,52 @@
+# Development override for docker-compose.yml
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+version: '3.8'
+
+services:
+  accounts-api:
+    volumes:
+      - ./apis/accounts-api:/app
+    command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "7400", "--reload"]
+    environment:
+      - LOG_LEVEL=debug
+
+  transactions-api:
+    volumes:
+      - ./apis/transactions-api:/app
+    command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "7401", "--reload"]
+    environment:
+      - LOG_LEVEL=debug
+
+  payments-api:
+    volumes:
+      - ./apis/payments-api:/usr/src/app
+    command: ["npm", "run", "dev"]
+    environment:
+      - LOG_LEVEL=debug
+
+  cards-api:
+    volumes:
+      - ./apis/cards-api:/usr/src/app
+    command: ["npm", "run", "dev"]
+    environment:
+      - LOG_LEVEL=debug
+
+  loans-api:
+    volumes:
+      - ./apis/loans-api:/app
+    command: ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "7404", "--reload"]
+    environment:
+      - LOG_LEVEL=debug
+
+  web-portal:
+    volumes:
+      - ./consumers/web-portal-consumer:/app
+      - /app/node_modules
+    command: ["npm", "start"]
+
+  statement-aggregator:
+    volumes:
+      - ./consumers/statement-aggregator:/app
+    command: ["python", "main.py", "schedule"]
+    environment:
+      - LOG_LEVEL=debug

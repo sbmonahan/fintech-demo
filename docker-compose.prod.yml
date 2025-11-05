@@ -1,0 +1,91 @@
+# Production override for docker-compose.yml
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+version: '3.8'
+
+services:
+  accounts-api:
+    restart: always
+    environment:
+      - LOG_LEVEL=info
+      - DEMO_MODE=false
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+  transactions-api:
+    restart: always
+    environment:
+      - LOG_LEVEL=info
+      - DEMO_MODE=false
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+  payments-api:
+    restart: always
+    environment:
+      - NODE_ENV=production
+      - LOG_LEVEL=info
+      - DEMO_MODE=false
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+  cards-api:
+    restart: always
+    environment:
+      - NODE_ENV=production
+      - LOG_LEVEL=info
+      - DEMO_MODE=false
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+  loans-api:
+    restart: always
+    environment:
+      - LOG_LEVEL=info
+      - DEMO_MODE=false
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+# Add monitoring and logging in production
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   ports:
+  #     - "9090:9090"
+  #   networks:
+  #     - fintech-network
+
+  # grafana:
+  #   image: grafana/grafana:latest
+  #   ports:
+  #     - "3001:3000"
+  #   networks:
+  #     - fintech-network

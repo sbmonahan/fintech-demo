@@ -1,0 +1,718 @@
+openapi: 3.0.3
+info:
+  title: Loans API
+  description: |
+    Loan management API for handling loan applications, approvals, disbursements,
+    and payments. This service consumes accounts-api for account validation and
+    transactions-api for recording loan-related transactions.
+  version: 1.0.0
+  contact:
+    name: FinTech Demo Team
+    email: demo@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:7404/api/v1
+    description: Local development server
+
+security:
+  - bearerAuth: []
+  - apiKeyAuth: []
+
+paths:
+  /loans:
+    post:
+      tags: [Loans]
+      summary: Create loan application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLoanRequest'
+      responses:
+        '201':
+          description: Loan application created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+    get:
+      tags: [Loans]
+      summary: List loans
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+        - name: customer_id
+          in: query
+          schema:
+            type: string
+        - name: loan_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/LoanType'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/LoanStatus'
+      responses:
+        '200':
+          description: List of loans
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanList'
+
+  /loans/{loan_id}:
+    get:
+      tags: [Loans]
+      summary: Get loan by ID
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      responses:
+        '200':
+          description: Loan details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Loans]
+      summary: Update loan
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLoanRequest'
+      responses:
+        '200':
+          description: Loan updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+
+    patch:
+      tags: [Loans]
+      summary: Partially update loan
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLoanRequest'
+      responses:
+        '200':
+          description: Loan updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+
+    delete:
+      tags: [Loans]
+      summary: Cancel loan application
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      responses:
+        '204':
+          description: Loan application cancelled
+
+  /loans/search:
+    get:
+      tags: [Loans]
+      summary: Search loans
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            minLength: 2
+        - name: loan_number
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanList'
+
+  /loans/{loan_id}/payments:
+    get:
+      tags: [Loans, Payments]
+      summary: Get loan payment history
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: Loan payment history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  payments:
+                    type: array
+                    items:
+                      type: object
+
+    post:
+      tags: [Loans, Payments]
+      summary: Make loan payment
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: number
+                  format: float
+                  minimum: 0.01
+                payment_date:
+                  type: string
+                  format: date-time
+                from_account:
+                  type: string
+                  pattern: '^acc_[a-zA-Z0-9]{10,20}$'
+              required: [amount, from_account]
+      responses:
+        '201':
+          description: Payment processed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment_id:
+                    type: string
+                  amount:
+                    type: number
+                    format: float
+                  status:
+                    type: string
+
+  /loans/{loan_id}/schedule:
+    get:
+      tags: [Loans, Payments]
+      summary: Get loan payment schedule
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      responses:
+        '200':
+          description: Loan payment schedule
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  loan_id:
+                    type: string
+                  schedule:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        payment_number:
+                          type: integer
+                        due_date:
+                          type: string
+                          format: date
+                        amount:
+                          type: number
+                          format: float
+                        principal:
+                          type: number
+                          format: float
+                        interest:
+                          type: number
+                          format: float
+                        balance:
+                          type: number
+                          format: float
+                        status:
+                          type: string
+                          enum: [upcoming, due, paid, overdue]
+
+  /loans/{loan_id}/audit:
+    get:
+      tags: [Loans, Audit]
+      summary: Get loan audit log
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogList'
+
+  /loans/{loan_id}/approve:
+    post:
+      tags: [Loans]
+      summary: Approve loan application
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approved_amount:
+                  type: number
+                  format: float
+                  minimum: 0.01
+                approved_term_months:
+                  type: integer
+                  minimum: 1
+                approved_rate:
+                  type: number
+                  format: float
+                  minimum: 0
+                conditions:
+                  type: array
+                  items:
+                    type: string
+              required: [approved_amount, approved_term_months, approved_rate]
+      responses:
+        '200':
+          description: Loan approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+
+  /loans/{loan_id}/disburse:
+    post:
+      tags: [Loans]
+      summary: Disburse approved loan
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                disbursement_account:
+                  type: string
+                  pattern: '^acc_[a-zA-Z0-9]{10,20}$'
+                disbursement_amount:
+                  type: number
+                  format: float
+                  minimum: 0.01
+              required: [disbursement_account]
+      responses:
+        '200':
+          description: Loan disbursed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+
+  /loans/{loan_id}/lock:
+    post:
+      tags: [Loans]
+      summary: Lock loan
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+              required: [reason]
+      responses:
+        '200':
+          description: Loan locked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+
+  /loans/{loan_id}/unlock:
+    post:
+      tags: [Loans]
+      summary: Unlock loan
+      parameters:
+        - $ref: '#/components/parameters/LoanIdParam'
+      responses:
+        '200':
+          description: Loan unlocked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  parameters:
+    LoanIdParam:
+      name: loan_id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^loan_[a-zA-Z0-9]{10,20}$'
+        example: loan_1234567890
+
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+    OffsetParam:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+  schemas:
+    Loan:
+      type: object
+      properties:
+        loan_id:
+          type: string
+          pattern: '^loan_[a-zA-Z0-9]{10,20}$'
+        customer_id:
+          type: string
+        loan_number:
+          type: string
+        loan_type:
+          $ref: '#/components/schemas/LoanType'
+        status:
+          $ref: '#/components/schemas/LoanStatus'
+        requested_amount:
+          type: number
+          format: float
+        approved_amount:
+          type: number
+          format: float
+          nullable: true
+        disbursed_amount:
+          type: number
+          format: float
+          nullable: true
+        outstanding_balance:
+          type: number
+          format: float
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        interest_rate:
+          type: number
+          format: float
+        term_months:
+          type: integer
+        monthly_payment:
+          type: number
+          format: float
+          nullable: true
+        purpose:
+          type: string
+        collateral_description:
+          type: string
+          nullable: true
+        application_date:
+          type: string
+          format: date-time
+        approval_date:
+          type: string
+          format: date-time
+          nullable: true
+        disbursement_date:
+          type: string
+          format: date-time
+          nullable: true
+        maturity_date:
+          type: string
+          format: date-time
+          nullable: true
+        next_payment_date:
+          type: string
+          format: date-time
+          nullable: true
+        locked_until:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - loan_id
+        - customer_id
+        - loan_number
+        - loan_type
+        - status
+        - requested_amount
+        - outstanding_balance
+        - currency
+        - interest_rate
+        - term_months
+        - purpose
+        - application_date
+        - created_at
+        - updated_at
+
+    CreateLoanRequest:
+      type: object
+      properties:
+        customer_id:
+          type: string
+        loan_type:
+          $ref: '#/components/schemas/LoanType'
+        requested_amount:
+          type: number
+          format: float
+          minimum: 1000
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          default: USD
+        term_months:
+          type: integer
+          minimum: 6
+          maximum: 360
+        purpose:
+          type: string
+          minLength: 10
+          maxLength: 500
+        collateral_description:
+          type: string
+        employment_income:
+          type: number
+          format: float
+          minimum: 0
+        credit_score:
+          type: integer
+          minimum: 300
+          maximum: 850
+      required:
+        - customer_id
+        - loan_type
+        - requested_amount
+        - term_months
+        - purpose
+        - employment_income
+
+    UpdateLoanRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/LoanStatus'
+        interest_rate:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 50
+        term_months:
+          type: integer
+          minimum: 6
+          maximum: 360
+
+    LoanType:
+      type: string
+      enum: [personal, auto, home, business, student]
+      description: Type of loan
+
+    LoanStatus:
+      type: string
+      enum: [application, under_review, approved, disbursed, active, paid_off, defaulted, cancelled]
+      description: Current status of the loan
+
+    LoanList:
+      type: object
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        loans:
+          type: array
+          items:
+            $ref: '#/components/schemas/Loan'
+      required: [total, loans]
+
+    AuditLogEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        loan_id:
+          type: string
+        action:
+          type: string
+          enum: [created, updated, approved, disbursed, payment_made, locked, unlocked, paid_off, defaulted]
+        changes:
+          type: object
+        performed_by:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        reason:
+          type: string
+
+    AuditLogList:
+      type: object
+      properties:
+        total:
+          type: integer
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogEntry'
+
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy, degraded]
+        version:
+          type: string
+          example: 1.0.0
+        uptime:
+          type: integer
+        dependencies:
+          type: object
+          properties:
+            accounts_api:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [available, unavailable, degraded]
+                response_time_ms:
+                  type: number
+            transactions_api:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [available, unavailable, degraded]
+                response_time_ms:
+                  type: number
+        timestamp:
+          type: string
+          format: date-time
+
+    ProblemDetails:
+      type: object
+      description: RFC 7807 Problem Details for HTTP APIs
+      properties:
+        type:
+          type: string
+          format: uri
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+
+  responses:
+    BadRequest:
+      description: Bad request - invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    Unauthorized:
+      description: Unauthorized - missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+tags:
+  - name: Loans
+    description: Loan management operations
+  - name: Payments
+    description: Loan payment operations
+  - name: Audit
+    description: Audit and compliance operations
+  - name: Health
+    description: Service health and monitoring

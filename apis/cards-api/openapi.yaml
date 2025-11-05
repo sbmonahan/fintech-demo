@@ -1,0 +1,552 @@
+openapi: 3.0.3
+info:
+  title: Cards API
+  description: |
+    Credit and debit card management API for handling card lifecycle, transactions,
+    and account associations. This service consumes accounts-api for account validation
+    and transactions-api for recording card-based transactions.
+  version: 1.0.0
+  contact:
+    name: FinTech Demo Team
+    email: demo@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:7403/api/v1
+    description: Local development server
+
+security:
+  - bearerAuth: []
+  - apiKeyAuth: []
+
+paths:
+  /cards:
+    post:
+      tags: [Cards]
+      summary: Issue a new card
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCardRequest'
+      responses:
+        '201':
+          description: Card issued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+    get:
+      tags: [Cards]
+      summary: List cards
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+        - name: account_id
+          in: query
+          schema:
+            type: string
+        - name: card_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/CardType'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/CardStatus'
+      responses:
+        '200':
+          description: List of cards
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardList'
+
+  /cards/{card_id}:
+    get:
+      tags: [Cards]
+      summary: Get card by ID
+      parameters:
+        - $ref: '#/components/parameters/CardIdParam'
+      responses:
+        '200':
+          description: Card details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Cards]
+      summary: Update card
+      parameters:
+        - $ref: '#/components/parameters/CardIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCardRequest'
+      responses:
+        '200':
+          description: Card updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+
+    patch:
+      tags: [Cards]
+      summary: Partially update card
+      parameters:
+        - $ref: '#/components/parameters/CardIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCardRequest'
+      responses:
+        '200':
+          description: Card updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+
+    delete:
+      tags: [Cards]
+      summary: Cancel card
+      parameters:
+        - $ref: '#/components/parameters/CardIdParam'
+      responses:
+        '204':
+          description: Card cancelled successfully
+
+  /cards/search:
+    get:
+      tags: [Cards]
+      summary: Search cards
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            minLength: 2
+        - name: last_four
+          in: query
+          schema:
+            type: string
+            pattern: '^[0-9]{4}$'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardList'
+
+  /cards/{card_id}/transactions:
+    get:
+      tags: [Cards, Transactions]
+      summary: Get card transactions
+      parameters:
+        - $ref: '#/components/parameters/CardIdParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+        - name: from_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Card transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  transactions:
+                    type: array
+                    items:
+                      type: object
+
+  /cards/{card_id}/audit:
+    get:
+      tags: [Cards, Audit]
+      summary: Get card audit log
+      parameters:
+        - $ref: '#/components/parameters/CardIdParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+      responses:
+        '200':
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogList'
+
+  /cards/{card_id}/lock:
+    post:
+      tags: [Cards]
+      summary: Lock card
+      parameters:
+        - $ref: '#/components/parameters/CardIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+              required: [reason]
+      responses:
+        '200':
+          description: Card locked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+
+  /cards/{card_id}/unlock:
+    post:
+      tags: [Cards]
+      summary: Unlock card
+      parameters:
+        - $ref: '#/components/parameters/CardIdParam'
+      responses:
+        '200':
+          description: Card unlocked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  parameters:
+    CardIdParam:
+      name: card_id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^card_[a-zA-Z0-9]{10,20}$'
+        example: card_1234567890
+
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+    OffsetParam:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+  schemas:
+    Card:
+      type: object
+      properties:
+        card_id:
+          type: string
+          pattern: '^card_[a-zA-Z0-9]{10,20}$'
+        account_id:
+          type: string
+          pattern: '^acc_[a-zA-Z0-9]{10,20}$'
+        card_type:
+          $ref: '#/components/schemas/CardType'
+        status:
+          $ref: '#/components/schemas/CardStatus'
+        card_number_masked:
+          type: string
+          example: "****-****-****-1234"
+        last_four:
+          type: string
+          pattern: '^[0-9]{4}$'
+        cardholder_name:
+          type: string
+        expiry_date:
+          type: string
+          pattern: '^[0-9]{2}/[0-9]{2}$'
+        credit_limit:
+          type: number
+          format: float
+          nullable: true
+        current_balance:
+          type: number
+          format: float
+        available_credit:
+          type: number
+          format: float
+          nullable: true
+        daily_limit:
+          type: number
+          format: float
+        monthly_limit:
+          type: number
+          format: float
+        locked_until:
+          type: string
+          format: date-time
+          nullable: true
+        issued_date:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - card_id
+        - account_id
+        - card_type
+        - status
+        - card_number_masked
+        - last_four
+        - cardholder_name
+        - expiry_date
+        - issued_date
+        - created_at
+        - updated_at
+
+    CreateCardRequest:
+      type: object
+      properties:
+        account_id:
+          type: string
+          pattern: '^acc_[a-zA-Z0-9]{10,20}$'
+        card_type:
+          $ref: '#/components/schemas/CardType'
+        cardholder_name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        credit_limit:
+          type: number
+          format: float
+          minimum: 0
+        daily_limit:
+          type: number
+          format: float
+          minimum: 0
+          default: 1000
+        monthly_limit:
+          type: number
+          format: float
+          minimum: 0
+          default: 10000
+      required:
+        - account_id
+        - card_type
+        - cardholder_name
+
+    UpdateCardRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CardStatus'
+        credit_limit:
+          type: number
+          format: float
+          minimum: 0
+        daily_limit:
+          type: number
+          format: float
+          minimum: 0
+        monthly_limit:
+          type: number
+          format: float
+          minimum: 0
+
+    CardType:
+      type: string
+      enum: [debit, credit, prepaid]
+      description: Type of card
+
+    CardStatus:
+      type: string
+      enum: [active, inactive, suspended, blocked, expired, cancelled]
+      description: Current status of the card
+
+    CardList:
+      type: object
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Card'
+      required: [total, cards]
+
+    AuditLogEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        card_id:
+          type: string
+        action:
+          type: string
+          enum: [issued, updated, locked, unlocked, cancelled, expired]
+        changes:
+          type: object
+        performed_by:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        reason:
+          type: string
+
+    AuditLogList:
+      type: object
+      properties:
+        total:
+          type: integer
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogEntry'
+
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy, degraded]
+        version:
+          type: string
+          example: 1.0.0
+        uptime:
+          type: integer
+        dependencies:
+          type: object
+          properties:
+            accounts_api:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [available, unavailable, degraded]
+                response_time_ms:
+                  type: number
+            transactions_api:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [available, unavailable, degraded]
+                response_time_ms:
+                  type: number
+        timestamp:
+          type: string
+          format: date-time
+
+    ProblemDetails:
+      type: object
+      description: RFC 7807 Problem Details for HTTP APIs
+      properties:
+        type:
+          type: string
+          format: uri
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+
+  responses:
+    BadRequest:
+      description: Bad request - invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    Unauthorized:
+      description: Unauthorized - missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+tags:
+  - name: Cards
+    description: Card management operations
+  - name: Transactions
+    description: Card transaction operations
+  - name: Audit
+    description: Audit and compliance operations
+  - name: Health
+    description: Service health and monitoring

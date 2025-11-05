@@ -1,0 +1,194 @@
+version: '3.8'
+
+services:
+  # Core API Services
+  accounts-api:
+    build:
+      context: ./apis/accounts-api
+      dockerfile: Dockerfile
+    ports:
+      - "7400:7400"
+    environment:
+      - ACCOUNTS_PORT=7400
+      - TRANSACTIONS_URL=http://transactions-api:7401/api/v1
+      - DEMO_MODE=true
+      - JWT_SECRET=demo-jwt-secret-key-change-in-production
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7400/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - fintech-network
+    restart: unless-stopped
+    depends_on:
+      - transactions-api
+
+  transactions-api:
+    build:
+      context: ./apis/transactions-api
+      dockerfile: Dockerfile
+    ports:
+      - "7401:7401"
+    environment:
+      - TRANSACTIONS_PORT=7401
+      - ACCOUNTS_URL=http://accounts-api:7400/api/v1
+      - PAYMENTS_URL=http://payments-api:7402/api/v1
+      - DEMO_MODE=true
+      - JWT_SECRET=demo-jwt-secret-key-change-in-production
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7401/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - fintech-network
+    restart: unless-stopped
+
+  payments-api:
+    build:
+      context: ./apis/payments-api
+      dockerfile: Dockerfile
+    ports:
+      - "7402:7402"
+    environment:
+      - PAYMENTS_PORT=7402
+      - ACCOUNTS_URL=http://accounts-api:7400/api/v1
+      - TRANSACTIONS_URL=http://transactions-api:7401/api/v1
+      - NODE_ENV=development
+      - DEMO_MODE=true
+      - JWT_SECRET=demo-jwt-secret-key-change-in-production
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7402/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - fintech-network
+    restart: unless-stopped
+    depends_on:
+      - accounts-api
+      - transactions-api
+
+  cards-api:
+    build:
+      context: ./apis/cards-api
+      dockerfile: Dockerfile
+    ports:
+      - "7403:7403"
+    environment:
+      - CARDS_PORT=7403
+      - ACCOUNTS_URL=http://accounts-api:7400/api/v1
+      - TRANSACTIONS_URL=http://transactions-api:7401/api/v1
+      - NODE_ENV=development
+      - DEMO_MODE=true
+      - JWT_SECRET=demo-jwt-secret-key-change-in-production
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "node", "-e", "const http = require('http'); const options = { hostname: 'localhost', port: 7403, path: '/health', timeout: 2000 }; const req = http.request(options, (res) => { if (res.statusCode === 200) { process.exit(0); } else { process.exit(1); } }); req.on('error', () => process.exit(1)); req.end();"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - fintech-network
+    restart: unless-stopped
+    depends_on:
+      - accounts-api
+      - transactions-api
+
+  loans-api:
+    build:
+      context: ./apis/loans-api
+      dockerfile: Dockerfile
+    ports:
+      - "7404:7404"
+    environment:
+      - LOANS_PORT=7404
+      - ACCOUNTS_URL=http://accounts-api:7400/api/v1
+      - TRANSACTIONS_URL=http://transactions-api:7401/api/v1
+      - DEMO_MODE=true
+      - JWT_SECRET=demo-jwt-secret-key-change-in-production
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7404/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - fintech-network
+    restart: unless-stopped
+    depends_on:
+      - accounts-api
+      - transactions-api
+
+  # Consumer Services (Optional - can be run separately)
+  web-portal:
+    build:
+      context: ./consumers/web-portal-consumer
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_ACCOUNTS_URL=http://localhost:7400/api/v1
+      - REACT_APP_TRANSACTIONS_URL=http://localhost:7401/api/v1
+      - REACT_APP_PAYMENTS_URL=http://localhost:7402/api/v1
+      - REACT_APP_CARDS_URL=http://localhost:7403/api/v1
+      - REACT_APP_LOANS_URL=http://localhost:7404/api/v1
+      - REACT_APP_API_TOKEN=Bearer demo-token
+    networks:
+      - fintech-network
+    restart: unless-stopped
+    depends_on:
+      - accounts-api
+      - transactions-api
+      - payments-api
+      - cards-api
+      - loans-api
+    profiles:
+      - consumers
+
+  # Statement Aggregator Service
+  statement-aggregator:
+    build:
+      context: ./consumers/statement-aggregator
+      dockerfile: Dockerfile
+    environment:
+      - ACCOUNTS_URL=http://accounts-api:7400/api/v1
+      - TRANSACTIONS_URL=http://transactions-api:7401/api/v1
+      - PAYMENTS_URL=http://payments-api:7402/api/v1
+      - CARDS_URL=http://cards-api:7403/api/v1
+      - LOANS_URL=http://loans-api:7404/api/v1
+      - DEMO_TOKEN=Bearer demo-token-12345
+      - OUTPUT_DIRECTORY=/app/statements
+      - LOG_LEVEL=info
+    volumes:
+      - ./statements:/app/statements
+      - ./templates:/app/templates
+    networks:
+      - fintech-network
+    restart: unless-stopped
+    depends_on:
+      - accounts-api
+      - transactions-api
+      - payments-api
+      - cards-api
+      - loans-api
+    profiles:
+      - consumers
+
+networks:
+  fintech-network:
+    driver: bridge
+    name: fintech-demo-network
+
+volumes:
+  statements:
+    driver: local
