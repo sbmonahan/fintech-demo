@@ -2,6 +2,7 @@
   "name": "fintech-demo",
   "version": "1.0.0",
   "description": "FinTech Demo - Complete microservices architecture with 5 APIs and consumer applications",
+  "type": "module",
   "private": true,
   "workspaces": [
     "apis/*",

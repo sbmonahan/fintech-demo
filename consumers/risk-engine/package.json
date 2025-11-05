@@ -1,0 +1,17 @@
+{
+  "name": "risk-engine",
+  "version": "1.0.0",
+  "description": "Risk assessment engine - Python application for underwriting using loans-api with optional accounts/transactions data",
+  "main": "main.py",
+  "scripts": {
+    "start": "python main.py",
+    "test": "python -m pytest tests/ -v",
+    "assess": "python main.py assess"
+  },
+  "keywords": ["fintech", "risk", "assessment", "python", "consumer"],
+  "author": "John Monahan",
+  "license": "MIT",
+  "engines": {
+    "python": ">=3.9"
+  }
+}

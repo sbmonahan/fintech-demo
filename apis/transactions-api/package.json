@@ -1,0 +1,17 @@
+{
+  "name": "transactions-api",
+  "version": "1.0.0",
+  "description": "Transaction ledger API - FastAPI/Python pure provider for financial transaction management",
+  "main": "main.py",
+  "scripts": {
+    "start": "uvicorn main:app --host 0.0.0.0 --port 7401",
+    "dev": "uvicorn main:app --host 0.0.0.0 --port 7401 --reload",
+    "test": "python -m pytest tests/ -v"
+  },
+  "keywords": ["fintech", "transactions", "fastapi", "python", "api"],
+  "author": "John Monahan",
+  "license": "MIT",
+  "engines": {
+    "python": ">=3.9"
+  }
+}

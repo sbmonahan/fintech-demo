@@ -1,0 +1,17 @@
+{
+  "name": "accounts-api",
+  "version": "1.0.0",
+  "description": "Financial accounts management API - FastAPI/Python provider that also consumes transactions-api for balance calculations",
+  "main": "main.py",
+  "scripts": {
+    "start": "uvicorn main:app --host 0.0.0.0 --port 7400",
+    "dev": "uvicorn main:app --host 0.0.0.0 --port 7400 --reload",
+    "test": "python -m pytest tests/ -v"
+  },
+  "keywords": ["fintech", "accounts", "fastapi", "python", "api"],
+  "author": "John Monahan",
+  "license": "MIT",
+  "engines": {
+    "python": ">=3.9"
+  }
+}

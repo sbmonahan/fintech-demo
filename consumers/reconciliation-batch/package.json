@@ -1,0 +1,18 @@
+{
+  "name": "reconciliation-batch",
+  "version": "1.0.0",
+  "description": "Batch reconciliation service - Python application for end-of-day financial data reconciliation",
+  "main": "main.py",
+  "scripts": {
+    "start": "python main.py",
+    "test": "python -m pytest tests/ -v",
+    "batch": "python main.py batch",
+    "reconcile": "python main.py reconcile"
+  },
+  "keywords": ["fintech", "reconciliation", "batch", "python", "consumer"],
+  "author": "John Monahan",
+  "license": "MIT",
+  "engines": {
+    "python": ">=3.9"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "loans-api",
+  "version": "1.0.0",
+  "description": "Loan management API - FastAPI/Python provider that consumes accounts-api and transactions-api",
+  "main": "main.py",
+  "scripts": {
+    "start": "uvicorn main:app --host 0.0.0.0 --port 7404",
+    "dev": "uvicorn main:app --host 0.0.0.0 --port 7404 --reload",
+    "test": "python -m pytest tests/ -v"
+  },
+  "keywords": ["fintech", "loans", "fastapi", "python", "api"],
+  "author": "John Monahan",
+  "license": "MIT",
+  "engines": {
+    "python": ">=3.9"
+  }
+}

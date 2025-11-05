@@ -1,0 +1,17 @@
+{
+  "name": "statement-aggregator",
+  "version": "1.0.0",
+  "description": "Financial statement aggregation service - Python application for generating comprehensive reports",
+  "main": "main.py",
+  "scripts": {
+    "start": "python main.py",
+    "test": "python -m pytest tests/ -v",
+    "schedule": "python main.py schedule"
+  },
+  "keywords": ["fintech", "statements", "reports", "python", "consumer"],
+  "author": "John Monahan",
+  "license": "MIT",
+  "engines": {
+    "python": ">=3.9"
+  }
+}
