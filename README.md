@@ -79,20 +79,35 @@ cd fintech-demo
 ## 🛠️ **Development**
 
 ### **Workspace Management**
-This is a **npm workspaces** monorepo. Each API and consumer is a separate workspace:
+This is a **hybrid monorepo** supporting both Node.js (npm workspaces) and Python (consolidated requirements):
 
+#### **Node.js Workspaces**
 ```bash
-# Install all dependencies
+# Install all Node.js dependencies
 npm install
 
 # Run tests across all workspaces
 npm test
 
-# Build all services
-npm run build
+# Use the enhanced workspace manager
+node scripts/workspace-manager.js list        # Show all services with tech stack
+node scripts/workspace-manager.js install     # Install Node.js dependencies
+node scripts/workspace-manager.js test        # Run tests
+```
 
-# Lint all code
-npm run lint
+#### **Python Dependency Management**
+```bash
+# Setup Python virtual environment
+.\scripts\setup-python.ps1 setup
+
+# Install Python dependencies
+.\scripts\setup-python.ps1 install-apis      # For API development
+.\scripts\setup-python.ps1 install-consumers # For consumer development
+.\scripts\setup-python.ps1 install-dev       # Development tools
+
+# Or use the workspace manager
+node scripts/workspace-manager.js py-setup   # Setup Python environment
+node scripts/workspace-manager.js py-install # Install Python dependencies
 ```
 
 ### **Individual Service Development**
@@ -173,7 +188,26 @@ Once services are running, access interactive API documentation:
 - **Cards API**: http://localhost:7403/docs
 - **Loans API**: http://localhost:7404/docs
 
-## 🔧 **Configuration**
+## � **Dependency Management**
+
+This monorepo uses a **hybrid approach** for managing dependencies across different technology stacks:
+
+### **Node.js (npm workspaces)**
+- Centralized package management via `package.json` workspaces
+- Shared dependencies at the root level
+- Individual workspace-specific dependencies
+- Automatic dependency hoisting and deduplication
+
+### **Python (consolidated requirements)**
+- `requirements.txt` - Shared dependencies across all Python services
+- `requirements-apis.txt` - API-specific dependencies (FastAPI, uvicorn, JWT)
+- `requirements-consumers.txt` - Consumer-specific dependencies (ML, data viz, reporting)
+- `requirements-dev.txt` - Development tools (testing, linting, security)
+- Single virtual environment for all Python services
+
+**📖 Complete documentation**: [PYTHON-DEPENDENCIES.md](./PYTHON-DEPENDENCIES.md)
+
+## �🔧 **Configuration**
 
 ### **Environment Variables**
 Copy `.env-template` to `.env` and customize:
@@ -270,9 +304,11 @@ This monorepo is designed for modern CI/CD workflows:
 ### **Technologies Used**
 - **Backend**: Python (FastAPI), Node.js (Express)
 - **Frontend**: React, TypeScript
-- **Containerization**: Docker, Docker Compose
-- **Documentation**: OpenAPI/Swagger
-- **Testing**: Jest, Pytest, Pact
+- **Data & ML**: pandas, numpy, scikit-learn, matplotlib, seaborn, plotly
+- **Infrastructure**: Redis, Prometheus, Docker, Docker Compose
+- **Development**: Consolidated Python requirements, npm workspaces
+- **Documentation**: OpenAPI/Swagger, comprehensive Python dependency docs
+- **Testing**: Jest, Pytest, Pact (contract testing)
 
 ## 🤝 **Contributing**
 
